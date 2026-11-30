@@ -5,7 +5,8 @@
   const status = find("#cluesStatus"), hint = find("#cluesHint"), still = find("#cluesStill");
   const replay = find("#cluesReplay"), history = find("#cluesHistory");
   const maxGuesses = 10, hintUnlock = 5;
-  let catalog, loading, target, guesses = [], usedHint = false, ended = false;
+  let catalog, puzzles, loading, target, guesses = [], usedHint = false, ended = false, searching = false;
+  const fetchedFilms = new Map();
 
   function element(tag, text, className) {
     const node = document.createElement(tag);
@@ -29,25 +30,23 @@
 
   async function loadCatalog() {
     if (!loading) {
-      loading = fetch("data/clue-films.json").then(response => {
+      loading = fetch("data/clue-films.json?v=2").then(response => {
         if (!response.ok) throw new Error("catalog");
         return response.json();
-      }).then(entries => {
-        if (!Array.isArray(entries) || entries.length !== 50) throw new Error("catalog");
-        catalog = entries;
-        find("#cluesTitles").replaceChildren(...entries.map(film => {
-          const option = element("option");
-          option.value = film.ru;
-          option.label = String(film.year);
-          return option;
-        }));
+      }).then(({ films, puzzleIds }) => {
+        if (!Array.isArray(films) || !Array.isArray(puzzleIds)) throw new Error("catalog");
+        const byId = new Map(films.map(film => [film.id, film]));
+        puzzles = puzzleIds.map(id => byId.get(id)).filter(Boolean);
+        if (puzzles.length < 2) throw new Error("catalog");
+        catalog = films;
       }).catch(error => { loading = null; throw error; });
     }
     await loading;
   }
 
   function refresh() {
-    input.disabled = submit.disabled = !target || ended;
+    input.disabled = !target || ended;
+    submit.disabled = input.disabled || searching;
     hint.disabled = !target || ended || usedHint || guesses.length < hintUnlock;
     find("#cluesCount").textContent = guesses.length + " / " + maxGuesses;
     find("#cluesHintNote").textContent = usedHint ? "Кадр открыт" : guesses.length < hintUnlock ? "После пятой догадки" : "";
@@ -56,7 +55,7 @@
   }
 
   function nextPuzzle() {
-    const pool = catalog.filter(film => film.id !== target?.id);
+    const pool = puzzles.filter(film => film.id !== target?.id);
     target = pool[Math.floor(Math.random() * pool.length)];
     guesses = [];
     ended = usedHint = false;
@@ -80,6 +79,7 @@
     const section = element("section");
     const cards = element("div", "", "clues-people");
     const ids = new Set(answer.map(person => person.id));
+    if (!credits.length) cards.append(element("small", "Нет данных"));
     for (const person of credits) {
       const hit = ids.has(person.id);
       const card = element("div", "", hit ? "clues-person clues-hit" : "clues-person");
@@ -128,15 +128,65 @@
   }
 
   const normalize = text => text.toLowerCase().replaceAll("ё", "е").replace(/[^\p{L}\p{N}]+/gu, "");
-  form.addEventListener("submit", event => {
+  const lookup = (path, params) => tmdb(path, { ...params, api_key: DEFAULT_KEY }, { signal: AbortSignal.timeout(7000) });
+
+  async function searchMovie(title, year) {
+    const value = normalize(title);
+    const matchesName = name => name && normalize(name) === value;
+    const local = catalog.filter(film => (!year || film.year === year) && [film.ru, film.en, film.original].some(matchesName));
+    if (local.length > 1) return { ambiguous: true };
+    if (local.length) return { film: local[0] };
+    const language = /\p{Script=Cyrillic}/u.test(title) ? "ru-RU" : "en-US";
+    const { results } = await lookup("/search/movie", { query: title, language, include_adult: false, ...(year ? { year } : {}) });
+    const matches = results.filter(film => film.release_date && (!year || +film.release_date.slice(0, 4) === year) &&
+      [film.title, film.original_title].some(matchesName));
+    if (matches.length > 1) return { ambiguous: true };
+    if (!matches.length) return {};
+    const candidate = matches[0];
+    const known = catalog.find(film => film.id === candidate.id) || fetchedFilms.get(candidate.id);
+    if (known) return { film: known };
+    const details = await lookup("/movie/" + candidate.id, { language: "ru-RU", append_to_response: "credits,release_dates" });
+    const person = p => ({ id: p.id, name: p.name, photo: p.profile_path });
+    const dates = details.release_dates?.results.find(country => country.iso_3166_1 === "US")?.release_dates || [];
+    const cert = dates.find(date => date.type === 3 && date.certification)?.certification || dates.find(date => date.certification)?.certification || null;
+    const companies = details.production_companies || [];
+    const studio = companies.find(c => c.logo_path) || companies[0];
+    const film = { id: details.id, ru: details.title, year: +candidate.release_date.slice(0, 4), poster: details.poster_path,
+      genres: details.genres || [], directors: (details.credits?.crew || []).filter(p => p.job === "Director").map(person),
+      cast: (details.credits?.cast || []).slice(0, 5).map(person),
+      studio: studio ? { id: studio.id, name: studio.name, logo: studio.logo_path } : null,
+      gross: details.revenue || null, score: details.vote_count ? Math.round(details.vote_average * 10) : null, cert };
+    fetchedFilms.set(film.id, film);
+    return { film };
+  }
+
+  form.addEventListener("submit", async event => {
     event.preventDefault();
-    if (!target || ended) return;
-    const value = normalize(input.value);
-    const film = catalog.find(entry => [entry.ru, entry.en].some(title => normalize(title) === value));
-    if (!film) { status.textContent = "Выбери фильм из списка под полем ввода."; return; }
+    if (!target || ended || searching) return;
+    const entered = input.value.trim();
+    if (!normalize(entered)) return;
+    searching = true;
+    refresh();
+    status.textContent = "Ищу фильм…";
+    let film;
+    try {
+      const dated = entered.match(/^(.+?)\s*\((\d{4})\)$/);
+      const found = dated ? await searchMovie(dated[1], +dated[2]) : await searchMovie(entered, null);
+      film = found.film;
+      if (!film) {
+        status.textContent = found.ambiguous ? "Есть несколько фильмов с таким названием. Укажи год в скобках." : "Фильм не найден. Проверь название или введи его на другом языке.";
+        return;
+      }
+    } catch {
+      status.textContent = "Поиск фильмов сейчас недоступен. Попробуй ещё раз.";
+      return;
+    } finally {
+      searching = false;
+      refresh();
+    }
     if (guesses.includes(film.id)) { status.textContent = "Этот фильм уже был."; return; }
     guesses.push(film.id);
-    input.value = "";
+    if (input.value.trim() === entered) input.value = "";
     renderGuess(film);
     const won = film.id === target.id;
     ended = won || guesses.length >= maxGuesses;
