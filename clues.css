@@ -57,3 +57,9 @@
   .clues-field dt, .clues-person small { font-size: 10px; }
   .clues-help { flex-wrap: wrap; }
 }
+.clues-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 7px; margin: 8px 0 12px; }
+.clues-choices[hidden] { display: none; }
+.clues-choice { display: flex; align-items: center; gap: 9px; text-align: left; }
+.clues-choice img { width: 30px; height: 45px; object-fit: cover; border-radius: 4px; }
+.clues-choice span { min-width: 0; overflow-wrap: anywhere; }
+.clues-choice small { display: block; color: var(--dim); }
