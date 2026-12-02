@@ -5,14 +5,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Угадай фильм по кадру</title>
-<meta name="description" content="Узнай фильм по одному кадру: топ-250 IMDb, Letterboxd и Кинопоиска, фильм дня и игры с друзьями онлайн">
+<meta name="description" content="Угадывай фильмы по кадрам и подсказкам. Играй в «Фильм дня», проходи кинотопы IMDb, Letterboxd и Кинопоиска или создай комнату для друзей.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Угадай фильм по кадру">
 <meta property="og:locale" content="ru_RU">
 <meta property="og:title" content="Угадай фильм по кадру">
-<meta property="og:description" content="Узнай фильм по одному кадру: топ-250 IMDb, Letterboxd и Кинопоиска, фильм дня и игры с друзьями онлайн">
-<meta property="og:url" content="https://cinemaguess.web.app/">
-<meta property="og:image" content="https://cinemaguess.web.app/share.jpg">
+<meta property="og:description" content="Угадывай фильмы по кадрам и подсказкам. Играй в «Фильм дня», проходи кинотопы IMDb, Letterboxd и Кинопоиска или создай комнату для друзей.">
+<link rel="canonical" href="https://tj7hmm4br7-ops.github.io/kadr/">
+<meta property="og:url" content="https://tj7hmm4br7-ops.github.io/kadr/">
+<meta property="og:image" content="https://tj7hmm4br7-ops.github.io/kadr/share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Угадай фильм по кадру">
@@ -290,6 +291,7 @@
   body.friends .solo-only { display: none !important; }
   .marquee h1 a { color: inherit; text-decoration: none; }
   .start-title { font: 700 clamp(30px, 5vw, 44px)/1.1 var(--serif); color: #fff; margin: 8px 0 22px; }
+  .start-intro { color: var(--dim); max-width: 62ch; margin: -10px 0 20px; }
   .start-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .start-card { position: relative; overflow: hidden; display: flex; text-align: left; padding: 0; min-height: 270px; border-radius: 10px;
     background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); transition: transform .2s, box-shadow .2s; }
@@ -674,6 +676,7 @@
   <!-- Старт: один или с друзьями -->
   <section id="start">
     <h2 class="start-title">Как будешь играть?</h2>
+    <p class="start-intro">Угадывай кино по кадрам или подсказкам. Играй в «Фильм дня», проходи кинотопы или зови друзей в онлайн-комнату.</p>
     <div class="start-grid">
 
       <div class="daily-wrap">
