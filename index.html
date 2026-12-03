@@ -93,6 +93,21 @@
   .hud .time { font: 600 15px var(--sans); color: var(--blue); }
   .hud .time.low { color: var(--orange); }
   .hud .score { color: var(--green); font-weight: 600; }
+  .daily-status { display: inline-block; margin-left: .35em; padding: 3px 7px; border-radius: 999px; background: var(--panel-2); color: var(--text); }
+  .daily-status.won { background: #123a22; color: var(--green); }
+  .frame-expand { position: absolute; z-index: 1; top: 8px; right: 8px; width: 44px; height: 44px; padding: 0; border-radius: 8px; background: rgba(20,24,28,.85); color: white; }
+  .frame-expand svg, .invite-actions svg { width: 20px; height: 20px; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.8; }
+  .frame-wrap { position: relative; width: fit-content; max-width: 100%; }
+  .screen.revealed .frame-expand, .screen:has(.ocount:not(.hidden)) .frame-expand,
+  .frame:not([src]) + .frame-expand, .frame-wrap img.hidden + .frame-expand { display: none; }
+  .frame-viewer { box-sizing: border-box; position: fixed; inset: 0; margin: 0; width: 100%; height: 100%; height: 100dvh; max-width: none; max-height: none; padding: max(62px, calc(env(safe-area-inset-top) + 52px)) 10px max(12px, env(safe-area-inset-bottom)); border: 0; background: #101316; color: var(--text); }
+  .frame-viewer[open] { display: grid; place-items: center; }
+  .frame-viewer::backdrop { background: #101316; }
+  .frame-viewer img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+  .frame-viewer button { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); }
+  .room-code-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  .invite-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .invite-actions button { min-height: 44px; }
   .screen { position: relative; margin-top: 12px; }
   .glow { display: none; }
   .frame { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; background: #000; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); transition: opacity .25s; }
@@ -680,7 +695,7 @@
       <div class="daily-wrap">
       <button class="start-card daily" onclick="openDaily()">
         <span class="sc-text">
-          <span class="sc-kicker">Фильм дня <span id="sdNum"></span> <span id="sdStreak" class="streak"></span></span>
+          <span class="sc-kicker">Фильм дня <span id="sdNum"></span> <span id="sdResult" class="daily-status hidden"></span> <span id="sdStreak" class="streak"></span></span>
           <b>Один кадр на всех</b>
           <small id="sdStatus">Шесть кадров и шесть попыток. Новый фильм каждый день в полночь по Москве</small>
           <span class="sc-cta" id="sdCta">Играть</span>
@@ -772,7 +787,8 @@
         <button id="cluesHint" class="secondary" type="button" disabled>Открыть кадр</button>
         <span id="cluesHintNote">После пятой догадки</span>
       </div>
-      <img id="cluesStill" class="hidden" alt="Кадр из загаданного фильма">
+      <div class="frame-wrap"><img id="cluesStill" class="hidden" alt="Кадр из загаданного фильма">
+      <button class="frame-expand" type="button" onclick="expandFrame('cluesStill')" aria-label="Раскрыть кадр"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button></div>
       <p id="cluesStatus" role="status"></p>
       <div id="cluesHistory"></div>
       <button id="cluesReplay" class="primary hidden" type="button">Играть ещё</button>
@@ -1000,6 +1016,7 @@ The Matrix 1999"></textarea>
     <div class="screen">
       <img id="glow" class="glow" alt="" aria-hidden="true">
       <img id="frame" class="frame" alt="Кадр из фильма">
+      <button class="frame-expand" type="button" onclick="expandFrame('frame')" aria-label="Раскрыть кадр"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
       <button class="nav prev" id="prevBtn" onclick="flip(-1)" aria-label="Предыдущий кадр">‹</button>
       <button class="nav next" id="nextBtn" onclick="flip(1)" aria-label="Следующий кадр">›</button>
       <div id="curtain" class="curtain hidden" role="status"></div>
@@ -1039,6 +1056,7 @@ The Matrix 1999"></textarea>
     </div>
     <div class="screen dscreen">
       <img id="dframe" class="frame" alt="Кадр из фильма">
+      <button class="frame-expand" type="button" onclick="expandFrame('dframe')" aria-label="Раскрыть кадр"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
       <button class="nav prev" id="dprev" onclick="dFlip(-1)" aria-label="Предыдущий кадр">‹</button>
       <button class="nav next" id="dnext" onclick="dFlip(1)" aria-label="Следующий кадр">›</button>
     </div>
@@ -1096,7 +1114,13 @@ The Matrix 1999"></textarea>
     <div class="lobby">
       <span class="sc-kicker" id="lbKind" style="color:#b07cff"></span>
       <h2 class="ls-title">Код комнаты</h2>
-      <div class="room-code" id="lbCode"></div>
+      <div class="room-code-row">
+        <div class="room-code" id="lbCode"></div>
+        <div class="invite-actions">
+          <button type="button" class="secondary" onclick="copyRoomCode()" aria-label="Копировать код комнаты"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+          <button type="button" class="secondary" onclick="shareRoom()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M8 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/></svg> Поделиться</button>
+        </div>
+      </div>
       <p class="hint" id="lbMeta"></p>
       <div id="lbSettings" class="filter-wrap hidden" style="margin:12px 0">
         <div class="filter-bar">
@@ -1125,7 +1149,6 @@ The Matrix 1999"></textarea>
         </form>
       </div>
       <p id="lbSettingsStatus" class="hint" role="status"></p>
-      <div class="ch-link"><input id="lbUrl" readonly onclick="this.select()" aria-label="Ссылка на комнату"><button class="primary" onclick="shareRoom()">Позвать друзей</button></div>
       <h3>Игроки <span id="lbCount" class="hint"></span></h3>
       <ul class="plist" id="lbPlayers"></ul>
       <div class="actions" style="margin-top:18px">
@@ -1143,6 +1166,7 @@ The Matrix 1999"></textarea>
       <div>
         <div class="screen" id="oScreen">
           <img id="oFrame" class="frame" alt="Кадр из фильма">
+      <button class="frame-expand" type="button" onclick="expandFrame('oFrame')" aria-label="Раскрыть кадр"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
           <div class="ocount hidden" id="oCount"></div>
           <div id="oCurtain" class="curtain hidden" role="status"></div>
         </div>
@@ -1210,6 +1234,10 @@ The Matrix 1999"></textarea>
   </footer>
 </div>
 
+<dialog id="frameViewer" class="frame-viewer" aria-label="Кадр на весь экран">
+  <button type="button" class="secondary" onclick="this.closest('dialog').close()" autofocus>Закрыть</button>
+  <img alt="Кадр из фильма">
+</dialog>
 <script>
 // ===== Топ-250 IMDb и Letterboxd (собраны 10.11.2026) =====
 // IMDb: [название, год, imdb_id]; Letterboxd: [название, год]
@@ -2015,7 +2043,25 @@ let soloLen = store.get("soloLen");
 if (!Object.hasOwn(LENS, soloLen)) soloLen = "short";
 
 const $ = id => document.getElementById(id);
+const frameViewer = $("frameViewer");
+const frameObserver = new MutationObserver(() => frameViewer.close());
+frameViewer.addEventListener("close", () => {
+  frameObserver.disconnect();
+  frameViewer.querySelector("img").removeAttribute("src");
+});
+function expandFrame(id) {
+  const frame = $(id);
+  if (!frame.getAttribute("src") || !frame.naturalWidth || frameViewer.open) return;
+  const image = frameViewer.querySelector("img");
+  image.src = frame.currentSrc || frame.src;
+  image.style.filter = getComputedStyle(frame).filter;
+  frameViewer.showModal();
+  frameObserver.observe(frame, { attributes: true, attributeFilter: ["src", "class", "style"] });
+  if (frame.parentElement.classList.contains("screen"))
+    frameObserver.observe(frame.parentElement, { attributes: true, attributeFilter: ["class"] });
+}
 const show = s => {
+  if (frameViewer.open) frameViewer.close();
   ["start","cluesScreen","friendsHub","setup","myLists","listScreen","stages","game","end","daily","archive","handover","chIntro","achScreen","statsScreen","profile","joinScreen","lobby","online","oend"].forEach(x => $(x).classList.toggle("hidden", x !== s));
   document.querySelector(".marquee").classList.toggle("compact", s === "game" || s === "daily" || s === "handover" || s === "online");
   if (s === "start") updateAchCount();
@@ -2919,10 +2965,15 @@ function renderDailyCard() {
   const ad = archiveDays().length;
   $("archCount").textContent = ad || "";
   $("sdStreak").innerHTML = streakHtml();
-  $("sdCta").textContent = st && st.done ? "Посмотреть результат" : st && st.guesses.length ? "Продолжить" : "Играть";
-  if (st && st.guesses.length) $("sdStatus").textContent = st.done
-    ? (st.won ? `Сегодня угадан с ${st.guesses.length}-й попытки. Завтра будет новый фильм` : "Сегодня не угадан. Завтра будет новый фильм")
-    : `Ты начал, осталось попыток: ${DAILY_TRIES - st.guesses.length}`;
+  const result = $("sdResult");
+  const done = Boolean(st?.done);
+  result.textContent = done ? (st.won ? "Угадано ✓" : "Попытки закончились") : "";
+  result.classList.toggle("hidden", !done);
+  result.classList.toggle("won", done && st.won);
+  $("sdCta").textContent = done ? "Мой результат" : st?.guesses.length ? "Продолжить" : "Играть";
+  $("sdStatus").textContent = done ? "Завтра будет новый фильм"
+    : st?.guesses.length ? `Ты начал, осталось попыток: ${DAILY_TRIES - st.guesses.length}`
+    : "Шесть кадров и шесть попыток. Новый фильм каждый день в полночь по Москве";
 }
 // ===================== АРХИВ ФИЛЬМОВ ДНЯ =====================
 const ARCH_RAND_MIN = 10; // рандомайзер появляется, когда в архиве накопится столько фильмов
@@ -3502,12 +3553,18 @@ function dropRoomLink() {
   }
   if (url.href !== location.href) history.replaceState(null, "", url.href);
 }
+async function copyRoomCode() {
+  if (!onl?.code) return;
+  try { await navigator.clipboard.writeText(onl.code); toastMsg("Код комнаты скопирован"); }
+  catch { window.prompt("Скопируй код комнаты:", onl.code); }
+}
 async function shareRoom() {
+  if (!onl?.code) return;
   track("share_room");
   const url = roomUrl(onl.code);
   const text = `Заходи в мою ${onl.kind === "duel" ? "онлайн-дуэль" : "комнату"} в «Угадай фильм по кадру». Код ${onl.code}`;
   if (navigator.share) { try { await navigator.share({ text, url }); return; } catch (e) { if (e.name === "AbortError") return; } }
-  try { await navigator.clipboard.writeText(`${text}\n${url}`); toastMsg("Ссылка скопирована, отправь её друзьям"); } catch { $("lbUrl").select(); }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); toastMsg("Ссылка скопирована, отправь её друзьям"); } catch { window.prompt("Скопируй ссылку на комнату:", url); }
 }
 
 // ----- выход -----
@@ -3875,7 +3932,6 @@ function renderLobby(r) {
   $("lbKind").textContent = m.kind === "duel" ? "Онлайн-дуэль" : "Онлайн-комната";
   $("lbCode").textContent = onl.code;
   $("lbMeta").textContent = `${listTitle(m.list, m.lname)}${fltText(m.flt)} · ${onl.firstTo ? `до ${onl.firstTo} побед` : `${onl.rounds} ${plural(onl.rounds, "раунд", "раунда", "раундов")}`} · ${onl.T} секунд на кадр`;
-  $("lbUrl").value = roomUrl(onl.code);
   $("lbCount").textContent = `${ps.length} из ${m.max}`;
   setHTML($("lbPlayers"), ps.map(p => `<li class="${p.off ? "off" : ""}">${avatar(p)}<span class="pn">${esc(p.name)}</span>${p.off ? '<small class="nolink">нет связи</small>' : ""}${p.id === m.host ? "<small>создал комнату</small>" : ""}${p.id === onl.pid ? '<small class="you">это ты</small>' : ""}</li>`).join(""));
   const ready = ps.filter(p => !p.off).length >= 2;
